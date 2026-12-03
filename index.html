@@ -136,7 +136,7 @@ document.getElementById('hang').onclick=async()=>{
  if(toyIndex<0)return;
  busy=true;render();setStatus('Сохраняем твою игрушку на общей ёлке…');
  try{
-   const cancelCode=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
+   const cancelCode=Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
    const {data,error}=await db.rpc('claim_ornament',{p_slot:toyIndex+1,p_author:author,p_wish:wish,p_cancel_code:cancelCode});
    if(error)throw error;
    if(data!==true){await loadState(false);setStatus('Эту игрушку уже выбрал кто-то другой. Выбери другую — ёлка обновлена.');}
