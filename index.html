@@ -66,7 +66,7 @@ button{border:0;border-radius:999px;padding:13px 17px;font-weight:bold;cursor:po
 <div class="fields"><label class="field-label">Твоё имя<input id="author" maxlength="35" placeholder="Напиши имя или магазин"></label><label class="field-label">Пожелание сотрудникам<textarea id="wish" maxlength="180" placeholder="Напиши тёплое пожелание всем сотрудникам"></textarea></label></div>
 <div class="stats"><span class="pill" id="freeCount">40 игрушек свободно</span><span class="pill" id="onTree">0 на ёлке</span></div>
 <div class="grid" id="catalog"></div>
-<div class="actions"><button class="primary" id="hang" disabled>Повесить выбранную игрушку</button><button class="secondary" id="clear">Снять выбор</button></div>
+<div class="actions"><button class="primary" id="hang" disabled>Повесить выбранную игрушку</button><button class="secondary" id="clear">Снять выбор</button></div><div class="actions"><button class="secondary" id="releaseOwn">Снять свою игрушку</button><button class="secondary" id="adminRelease">Режим администратора</button></div>
 <div class="status" id="status">Выбери украшение из коллекции.</div>
 <div class="note">Общая ёлка ТЦ «Конструктив»: занятые игрушки и пожелания сохраняются онлайн и отображаются у всех сотрудников.</div>
 </section>
@@ -136,19 +136,37 @@ document.getElementById('hang').onclick=async()=>{
  if(toyIndex<0)return;
  busy=true;render();setStatus('Сохраняем твою игрушку на общей ёлке…');
  try{
-   const {data,error}=await db.rpc('claim_ornament',{p_slot:toyIndex+1,p_author:author,p_wish:wish});
+   const cancelCode=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
+   const {data,error}=await db.rpc('claim_ornament',{p_slot:toyIndex+1,p_author:author,p_wish:wish,p_cancel_code:cancelCode});
    if(error)throw error;
    if(data!==true){await loadState(false);setStatus('Эту игрушку уже выбрал кто-то другой. Выбери другую — ёлка обновлена.');}
    else{
      selected=null;document.getElementById('wish').value='';
      await loadState(false);
-     setStatus('Игрушка появилась на общей ёлке! С праздником! ✨');
+     alert('Твоя игрушка на ёлке!\n\nЛичный код для снятия: '+cancelCode+'\n\nСохрани его. Он показывается только один раз.');
+     setStatus('Игрушка появилась на общей ёлке! Личный код показан — сохрани его. ✨');
      const panel=document.getElementById('treePanel');panel.classList.add('lit');setTimeout(()=>panel.classList.remove('lit'),4000);
    }
  }catch(err){console.error(err);setStatus('Не удалось сохранить игрушку. Проверь настройки Supabase и попробуй ещё раз.');}
  finally{busy=false;render();}
 };
 document.getElementById('clear').onclick=()=>{selected=null;render();setStatus('Выбор снят.');};
+document.getElementById('releaseOwn').onclick=async()=>{
+ const slotText=prompt('Введи номер своей игрушки (1–40):'); if(slotText===null)return;
+ const slot=Number(slotText); if(!Number.isInteger(slot)||slot<1||slot>40){setStatus('Неверный номер игрушки.');return;}
+ const code=prompt('Введи личный код, который был показан при размещении игрушки:'); if(!code)return;
+ const {data,error}=await db.rpc('release_own_ornament',{p_slot:slot,p_cancel_code:code.trim()});
+ if(error){console.error(error);setStatus('Не удалось снять игрушку.');return;}
+ if(data){await loadState(false);setStatus('Твоя игрушка снята с ёлки.');}else setStatus('Не удалось снять игрушку: проверь номер и личный код.');
+};
+document.getElementById('adminRelease').onclick=async()=>{
+ const password=prompt('Пароль администратора:'); if(password===null)return;
+ const slotText=prompt('Номер игрушки, которую нужно освободить (1–40):'); if(slotText===null)return;
+ const slot=Number(slotText); if(!Number.isInteger(slot)||slot<1||slot>40){setStatus('Неверный номер игрушки.');return;}
+ const {data,error}=await db.rpc('admin_release_ornament',{p_slot:slot,p_password:password});
+ if(error){console.error(error);setStatus('Не удалось выполнить действие администратора.');return;}
+ if(data){await loadState(false);setStatus('Игрушка освобождена администратором.');}else setStatus('Пароль неверный или игрушка уже свободна.');
+};
 loadState();
 setInterval(()=>loadState(false),8000);
 </script></body></html>
